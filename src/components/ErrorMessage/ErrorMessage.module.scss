@@ -1,0 +1,44 @@
+@use '../../styles/abstracts/variables' as *;
+
+.error {
+  padding: 64px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  text-align: center;
+  border: 1px solid $color-gray-light;
+}
+
+.title {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: $color-brick-red;
+}
+
+.details {
+  font-size: 13px;
+  color: $color-gray;
+}
+
+.retry-button {
+  padding: 8px 20px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: $color-linen;
+  background: $color-black;
+  border: none;
+  cursor: pointer;
+
+  &:hover {
+    opacity: 0.85;
+  }
+
+  &:focus-visible {
+    outline: 2px solid $color-black;
+    outline-offset: 4px;
+  }
+}

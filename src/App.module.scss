@@ -1,0 +1,15 @@
+@use './styles/abstracts/variables' as *;
+@use './styles/abstracts/mixins' as *;
+
+.section {
+  padding: 40px 0;
+  background-color: $color-linen;
+
+  @include tablet {
+    padding: 64px 0;
+  }
+
+  @include desktop {
+    padding: 80px 0;
+  }
+}

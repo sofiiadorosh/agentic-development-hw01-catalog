@@ -1,7 +1,14 @@
 $color-black: #1a1a1a;
 $color-white: #ffffff;
+$color-ivory: #f3f2ee;
+$color-linen: #ecebe6;
+$color-gray: #9a9890;
+$color-gray-light: #d6d4cc;
+$color-gray-lighter: #dcdad3;
+$color-brick-red: #a33a2a;
 
- $font-family-base:
+$font-family-base:
+  'Jost',
   system-ui,
   -apple-system,
   'Segoe UI',
@@ -12,3 +19,6 @@ $line-height-base: 1.5;
 
 $breakpoint-tablet: 768px;
 $breakpoint-desktop: 1240px;
+
+$container-max-width: $breakpoint-desktop;
+$container-padding-x: 20px;
