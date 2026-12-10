@@ -11,10 +11,12 @@ export interface Artwork {
 
 export interface ArtworksResponse {
   data: Artwork[];
-  config: { iiif_url: string };
+  config?: { iiif_url?: string };
 }
 
 export const ARTWORKS_LIMIT = 12;
+
+export const DEFAULT_IIIF_URL = 'https://www.artic.edu/iiif/2';
 
 const FIELDS = 'id,title,artist_title,artist_display,date_display,image_id';
 

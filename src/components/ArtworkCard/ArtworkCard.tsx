@@ -22,16 +22,12 @@ export function ArtworkCard({ artwork, imageUrl, variant }: ArtworkCardProps) {
         <img
           className={styles.image}
           src={imageUrl}
-          alt={title}
+          alt=""
           loading="lazy"
           onError={() => setImageFailed(true)}
         />
       ) : (
-        <div
-          className={styles['image-placeholder']}
-          role="img"
-          aria-label={`${title} (image unavailable)`}
-        >
+        <div className={styles['image-placeholder']} aria-hidden="true">
           No image
         </div>
       )}
@@ -40,7 +36,7 @@ export function ArtworkCard({ artwork, imageUrl, variant }: ArtworkCardProps) {
 
   return (
     <article className={`${styles.card} ${styles[variant]}`}>
-      {variant !== 'classic' && imageBlock}
+      {imageBlock}
       <div className={styles.content}>
         <h2 className={styles.title}>
           {title}
@@ -51,7 +47,6 @@ export function ArtworkCard({ artwork, imageUrl, variant }: ArtworkCardProps) {
           <p className={styles.date}>{date_display}</p>
         )}
       </div>
-      {variant === 'classic' && imageBlock}
     </article>
   );
 }

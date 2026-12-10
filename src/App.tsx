@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { DEFAULT_IIIF_URL } from './api/artworks';
 import { CardGrid } from './components/CardGrid/CardGrid';
 import { ErrorMessage } from './components/ErrorMessage/ErrorMessage';
 import { Header } from './components/Header/Header';
@@ -25,7 +26,7 @@ function App() {
           ) : (
             <CardGrid
               artworks={data.data}
-              iiifUrl={data.config.iiif_url}
+              iiifUrl={data.config?.iiif_url ?? DEFAULT_IIIF_URL}
               variant={variant}
             />
           )}

@@ -119,6 +119,14 @@ Decisions from Q&A:
 4. Nit. `src/components/VariantSwitcher/VariantSwitcher.tsx`: `role="radiogroup"`/`role="radio"` without arrow-key handling or roving `tabIndex`. Decision: fix.
 5. Nit. `src/components/Header/Header.tsx`: "Writings" and "Resources" are plain `<span>`s inside `<nav>`, so they can't be focused or clicked. Decision: fix, make them disabled.
 
+`/code-review` (second run) found 5 issues, no blocking bugs:
+
+1. Nit. `src/App.tsx`: "Try again" gives no visible feedback while the refetch runs (same as finding 1 of the first run). Decision: okay, no change.
+2. Nit. `src/components/ArtworkCard/ArtworkCard.tsx`: an empty-string artist gives a blank artist line (same as finding 2 of the first run). Decision: okay, no change.
+3. Nit. `src/components/ArtworkCard/ArtworkCard.tsx`: the image sits in a different child position for Classic than for Gallery and Editorial, so switching layouts re-mounts all images. Decision: fix.
+4. Nit. `src/components/ArtworkCard/ArtworkCard.tsx`: the image `alt` repeats the `<h2>` title, so screen readers announce it twice. Decision: fix.
+5. Nit. `src/components/CardGrid/CardGrid.tsx`: image URLs depend on `config.iiif_url` with no fallback; a missing `config` crashes the render. Decision: fix.
+
 ### After review
 
 - Rename color variables so each name reflects its color (`$color-text` merged into `$color-black`; `$color-linen`, `$color-ivory`, `$color-gray`, `$color-gray-light`, `$color-gray-lighter`, `$color-brick-red`).
@@ -139,6 +147,10 @@ Decisions from Q&A:
 - Fix code review finding 4: the layout switcher became a `role="group"` of toggle buttons with `aria-pressed` (radio roles removed).
 - Fix code review finding 5: the header tabs became buttons; "Artworks" has `aria-current="page"`, "Writings" and "Resources" are `disabled`.
 
+- Fix second code review finding 3: the image is rendered once, before the content; Classic moves it below the text with `order: 1`.
+- Fix second code review finding 4: the image has `alt=""` and the "No image" placeholder is `aria-hidden="true"`.
+- Fix second code review finding 5: `DEFAULT_IIIF_URL` (`https://www.artic.edu/iiif/2`) is used when `config.iiif_url` is missing.
+
 ### Browser check
 
 - Opened http://localhost:5173 at 1440px: saw the "Failed to load artworks." error with "Network Error" and a Try again button; 0 cards; the Jost font loaded.
@@ -157,4 +169,8 @@ Decisions from Q&A:
 - After the code review fixes, opened http://localhost:5173 (viewport 375px wide): "Artworks" is an enabled button with `aria-current="page"`; "Writings" and "Resources" are disabled buttons with a `not-allowed` cursor; the switcher has `role="group"` and no radio roles; Classic has `aria-pressed="true"`.
 - Clicked Gallery: `aria-pressed` changed to gallery true, classic and editorial false.
 - Pressed Tab twice from the Gallery button: focus moved to Editorial, then to Try again.
+- Read console errors: none.
+- After the second code review fixes, opened http://localhost:5173 (viewport 375px wide), patched XHR to return 12 artworks with no `config` block and clicked Try again: 12 cards, no error message, no JS errors; Classic showed the image below the text while the image wrapper is first in the DOM; images failed to load and showed the `aria-hidden` "No image" placeholder.
+- Clicked Gallery, then Editorial, then Classic: all 12 image wrappers stayed the same DOM elements (12/12) after each switch; Classic again showed the image below the text.
+- Reloaded, patched XHR to return 1 artwork with no `config` and clicked Try again: the `<img>` had `src="https://www.artic.edu/iiif/2/e358588d-…/full/843,/0/default.jpg"` and `alt=""`; the network request for it failed with `net::ERR_BLOCKED_BY_ORB`.
 - Read console errors: none.
