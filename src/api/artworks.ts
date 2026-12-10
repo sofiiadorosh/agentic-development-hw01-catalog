@@ -20,10 +20,20 @@ export const DEFAULT_IIIF_URL = 'https://www.artic.edu/iiif/2';
 
 const FIELDS = 'id,title,artist_title,artist_display,date_display,image_id';
 
-export async function getArtworks(): Promise<ArtworksResponse> {
-  const { data } = await artic.get<ArtworksResponse>('/artworks', {
-    params: { limit: ARTWORKS_LIMIT, fields: FIELDS },
-  });
+export async function getArtworks(query = ''): Promise<ArtworksResponse> {
+  const keyword = query.trim();
+  const { data } = await artic.get<ArtworksResponse>(
+    keyword ? '/artworks/search' : '/artworks',
+    {
+      params: keyword
+        ? {
+            query: { multi_match: { query: keyword } },
+            limit: ARTWORKS_LIMIT,
+            fields: FIELDS,
+          }
+        : { limit: ARTWORKS_LIMIT, fields: FIELDS },
+    },
+  );
   return data;
 }
 

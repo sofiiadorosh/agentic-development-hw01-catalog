@@ -174,3 +174,148 @@ Decisions from Q&A:
 - Clicked Gallery, then Editorial, then Classic: all 12 image wrappers stayed the same DOM elements (12/12) after each switch; Classic again showed the image below the text.
 - Reloaded, patched XHR to return 1 artwork with no `config` and clicked Try again: the `<img>` had `src="https://www.artic.edu/iiif/2/e358588d-…/full/843,/0/default.jpg"` and `alt=""`; the network request for it failed with `net::ERR_BLOCKED_BY_ORB`.
 - Read console errors: none.
+
+## feature 2: search
+
+### Prompt
+
+Add a keyword search input field above the catalog.
+If the search is performed via the API, reuse the existing request function from `src/api/artworks.ts`.
+When nothing is found, the page displays a message about it.
+
+Definition of Done:
+
+- The page shows results — cards matching the searched keyword.
+- While searching, a loader is displayed.
+- If nothing is found, notify the user about it.
+
+Verify the result in the browser:
+
+- Show what you checked, what you saw, and what you did not check.
+- If there are any errors in the console, list them.
+
+Workflow instructions:
+
+- Before creating the plan, ask me about anything that is unclear.
+- After the plan is approved, first create a section in `NOTES.md` titled `feature 2: search` with subsections `Prompt`, `Plan changes`, and `Plan`.
+- In `Prompt`, paste this prompt verbatim without changes.
+- In `Plan changes`, list what I asked to modify in the plan, or write `None`.
+- In `Plan`, paste the approved plan without changes, except lower its Markdown heading levels by three (e.g., `#` becomes `####`).
+
+### Plan changes
+
+None
+
+### Plan
+
+#### Feature 2: Keyword search
+
+##### Context
+
+The catalog page shows the first 12 artworks from the AIC API (`GET /artworks?limit=12`). We are adding a keyword search input above the catalog. It uses the AIC full-text endpoint `GET /artworks/search?q=…`, reached through the existing `getArtworks()` in `src/api/artworks.ts`. While a search runs, the page shows the loader. If nothing matches, it shows a "nothing found" message.
+
+Decisions from Q&A:
+
+- Trigger: debounced as you type (400ms). Enter searches right away.
+- Empty or whitespace-only input: show the default 12 artworks (today's behavior).
+- Results: the first 12 matches, no pagination.
+
+##### Steps
+
+###### 0. NOTES.md (first, right after approval)
+
+- Append `## feature 2: search` with subsections `### Prompt` (the prompt, verbatim), `### Plan changes` (`None` unless changes were asked for) and `### Plan` (this plan, with every heading lowered by 3 levels).
+
+###### 1. API: `src/api/artworks.ts`
+
+- Change it to `getArtworks(query = '')`. Trim the query. If it is empty, call `GET /artworks` with `{ limit, fields }` exactly as today. Otherwise call `GET /artworks/search` with `{ q: query, limit: ARTWORKS_LIMIT, fields: FIELDS }`. The response shape is the same `ArtworksResponse` (`data` plus `config`), and the `DEFAULT_IIIF_URL` fallback still covers a missing `config`.
+
+###### 2. Hook: `src/hooks/useArtworks.ts`
+
+- Change it to `useArtworks(query: string)`, with `queryKey: ['artworks', { limit: ARTWORKS_LIMIT, query }]` and `queryFn: () => getArtworks(query)`. Do not use `placeholderData`, so every new key is `isPending` and the loader shows during a search. Earlier queries stay cached for 5 minutes, so going back to an earlier keyword is instant.
+
+###### 3. New component: `src/components/SearchBar/` (`SearchBar.tsx` + `SearchBar.module.scss`)
+
+- Props: `onSearch: (query: string) => void`.
+- A `<form role="search">` with a visually hidden `<label>` "Search artworks" and an `<input type="search" placeholder="Search by keyword…">` (controlled by local state).
+- Debounce: a `useEffect` on the input value sets a 400ms `setTimeout` that calls `onSearch(value.trim())`. The cleanup clears the timer.
+- `onSubmit`: `preventDefault`, then call `onSearch(value.trim())` right away. Enter therefore skips the debounce.
+- Styles follow the existing conventions: `@use` variables (and mixins if needed), lowercase kebab class names (`.search`, `.input`, `.visually-hidden`), the agreed property order, 4px spacing, and a thin `$color-gray-light` border that turns `$color-black` on focus. It is full width on mobile and `max-width` ~400px from tablet up. `margin-bottom: 24px`.
+
+###### 4. New component: `src/components/EmptyState/` (`EmptyState.tsx` + `EmptyState.module.scss`)
+
+- Props: `query: string`.
+- `role="status"`. It shows "No artworks found" plus `Nothing matches “{query}”. Try another keyword.`
+- Styled like the bordered `ErrorMessage` box, with muted text instead of red.
+
+###### 5. Loader: `src/components/Loader/Loader.tsx`
+
+- Add an optional `message` prop that defaults to `'Loading artworks…'`.
+
+###### 6. App: `src/App.tsx`
+
+- `const [query, setQuery] = useState('')`, then `useArtworks(query)`.
+- Render `<SearchBar onSearch={setQuery} />` between `Header` and `VariantSwitcher`.
+- States:
+  - `isPending` shows `<Loader message={query ? 'Searching artworks…' : undefined} />`.
+  - `isError` shows `ErrorMessage`, as today.
+  - `data.data.length === 0` shows `<EmptyState query={query} />`.
+  - Otherwise `CardGrid`, as today.
+
+##### Critical files
+
+`src/api/artworks.ts`, `src/hooks/useArtworks.ts`, `src/App.tsx`, `src/components/Loader/Loader.tsx`, new `src/components/SearchBar/*` and `src/components/EmptyState/*`, `NOTES.md`.
+
+##### Verification
+
+1. `npm run lint`, `npm run build` and `npm run format:check` all pass.
+2. Run `npm run dev` and open http://localhost:5173 in Chrome (claude-in-chrome):
+   - Type a keyword (e.g. `monet`). After about 400ms, check for "Searching artworks…" (`role="status"`), then cards whose titles or artists match. In the network panel, check for a `GET /artworks/search?q=monet&limit=12…` request.
+   - Type a nonsense keyword (e.g. `zzqxv`) and check for the "No artworks found" message.
+   - Clear the input and check that the default 12 artworks come back.
+   - Press Enter mid-typing and check that the request fires right away. Fast typing should send only one request.
+   - Read the console and list any errors or warnings.
+   - Note: in feature 1, browser requests to `api.artic.edu` were blocked (Cloudflare 403 surfacing as CORS). If that still happens, patch XHR to return real `/artworks/search` JSON (fetched by opening the URL directly in the tab) and an empty `data: []` response, then say so in the report.
+3. Report what was checked, what was seen, and what was not checked.
+
+### Changes during implementation
+
+- Search uses `query[multi_match][query]=<keyword>` instead of `q=<keyword>` on `GET /artworks/search`. In the browser check, `q` matched every artwork (total 133,418), even for `q=zzqxv`, so "No artworks found" could never appear. With `multi_match`, `monet` gives 156 matches and `zzqxv` gives 0. Decision (asked during implementation): use `multi_match`.
+
+### Code review
+
+`/code-review` found 6 issues, no blocking bugs:
+
+1. Nit. `src/components/EmptyState/EmptyState.tsx`: if the default (no-keyword) list is empty, the page shows `Nothing matches “”. Try another keyword.` Decision: fix.
+2. Nit. `src/components/EmptyState/EmptyState.tsx`: the `role="status"` region mounts with its text already inside, so screen readers may not announce "No artworks found". Decision: fix.
+3. Nit. `src/App.tsx`: the layout switcher stays visible when a search finds nothing or fails. Decision: leave as is.
+4. Nit. `NOTES.md`: the Plan still describes `q=` requests, and the "After review" item is ambiguous about which `q` was renamed. Decision: no change now.
+5. Nit. `src/components/SearchBar/SearchBar.tsx`: the hardcoded input id `artwork-search` would clash if the search bar is rendered twice. Decision: fix.
+6. Nit. `src/components/SearchBar/SearchBar.tsx`: pressing Enter calls `onSearch` right away, and the pending debounce timer calls it again 400ms later. Decision: fix.
+
+### After review
+
+- Rename the local variable `q` to `keyword` in `getArtworks()` (`src/api/artworks.ts`).
+- Fix code review finding 1: with no keyword, `EmptyState` showed "No artworks available" and no "Nothing matches" line. (Later replaced, see below.)
+- Fix code review finding 2: `App.tsx` renders one always-mounted, visually hidden `<p role="status">` whose text changes. `role="status"` was removed from `Loader` and `EmptyState`, so there is only one live region. The `.visually-hidden` class moved from `SearchBar.module.scss` to the global `src/styles/utilities/_visually-hidden.scss`.
+- Fix code review finding 5: the input id comes from `useId()`.
+- Fix code review finding 6: the debounce timer is kept in a ref and cleared in `handleSubmit`.
+- Check the current branch and update it if needed: the work was on `feature/create-cards`, which was already merged into `main` (PR #1). Created `feature/search` from `origin/main` with the uncommitted changes, removed its `origin/main` upstream, and fast-forwarded local `main` to `origin/main`.
+- Show only "No artworks found" when nothing is found: used for both an empty search and an empty default list. `EmptyState` no longer takes `query`, the "Nothing matches “…”" line and its `.details` style were removed, and the hidden status line says "No artworks found."
+- Simplify the status-line text: the `if`/`else if` chain in `App.tsx` became a `getAnnouncement(status, count, query)` helper with early returns, based on TanStack Query's `status`.
+
+### Browser check
+
+- Opened http://localhost:5173 (1512px viewport): the search input sat between the header tabs and the layout switcher; "Loading artworks…" showed, then "Failed to load artworks. / Network Error".
+- Typed `monet`: "Searching artworks…" appeared; the request went to `/artworks/search?q=monet&limit=12&fields=…` and failed with `net::ERR_FAILED, CORS (MissingAllowOriginHeader)`, like in feature 1.
+- Opened the API directly in the tab: `q=zzqxv` and `q=monet` both had `pagination.total` 133,418 and `zzqxv` returned unrelated artworks; `query[multi_match][query]=monet` returned 156 and `zzqxv` returned 0.
+- After switching to `multi_match`, reloaded http://localhost:5173 and patched XHR to answer `api.artic.edu` requests after 1.5s with real API data (the first 9 records of `/artworks` and of the `monet` search) and `data: []` for any other search.
+- Typed `monet`: "Searching artworks…" for about 1.5s, then 9 cards (Caillebotte, Seurat, Monet ×4, Renoir, Morisot, Picasso); one search request for 5 typed characters, with `query[multi_match][query]=monet`.
+- Selected the input text, typed `zzqxv` and pressed Enter: "Searching artworks…" right away with no page reload, then "No artworks found / Nothing matches “zzqxv”. Try another keyword." and 0 cards; one request.
+- Clicked the input's clear (×) button: the default 9 cards came back from cache with no loader and no new request.
+- Reloaded http://localhost:5173 and read the console: only Vite debug messages, no errors or warnings.
+- After the code review fixes, reloaded http://localhost:5173 and patched XHR (1s delay; `/artworks` returns `data: []`, the `monet` search returns 2 real records, other searches return `data: []`): one `[role=status]` element, the hidden 1px `<p>`; the label's `for` and the input's `id` were both `_r_0_`; the accessibility tree showed the textbox labelled "Search artworks".
+- Waited for the default request: the page showed "No artworks available" and the status line said "No artworks available."
+- Typed `monet`: the status line changed in place to "Searching artworks…", then "2 artworks found for “monet”."; 2 cards; one search request.
+- Selected the input text, typed `zzqxv` and pressed Enter: the status line changed to "Searching artworks…", then "No artworks found for “zzqxv”."; the page showed "No artworks found / Nothing matches “zzqxv”. Try another keyword."; one search request.
+- Read console errors: none.
