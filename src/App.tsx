@@ -1,13 +1,15 @@
-import { useState } from 'react';
-import { DEFAULT_IIIF_URL } from './api/artworks';
+import { useId, useState } from 'react';
+import { DEFAULT_IIIF_URL, type Artwork } from './api/artworks';
+import { ArtworkDetails } from './components/ArtworkDetails/ArtworkDetails';
 import { CardGrid } from './components/CardGrid/CardGrid';
 import { EmptyState } from './components/EmptyState/EmptyState';
-import { ErrorMessage } from './components/ErrorMessage/ErrorMessage';
+import { ErrorState } from './components/ErrorState/ErrorState';
 import { Header } from './components/Header/Header';
 import { Loader } from './components/Loader/Loader';
+import { Modal } from './components/Modal/Modal';
 import { SearchBar } from './components/SearchBar/SearchBar';
 import { VariantSwitcher } from './components/VariantSwitcher/VariantSwitcher';
-import { useArtworks } from './hooks/useArtworks';
+import { useArtworkList } from './hooks/useArtworkList';
 import type { CardVariant } from './types/variant';
 import styles from './App.module.scss';
 
@@ -27,9 +29,15 @@ function getAnnouncement(
 function App() {
   const [variant, setVariant] = useState<CardVariant>('classic');
   const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<{
+    artwork: Artwork;
+    opener: HTMLElement;
+  } | null>(null);
+  const detailsTitleId = useId();
   const { data, status, isPending, isError, error, refetch } =
-    useArtworks(query);
+    useArtworkList(query);
 
+  const iiifUrl = data?.config?.iiif_url ?? DEFAULT_IIIF_URL;
   const announcement = getAnnouncement(status, data?.data.length ?? 0, query);
 
   return (
@@ -45,18 +53,33 @@ function App() {
           {isPending ? (
             <Loader message={query ? 'Searching artworks…' : undefined} />
           ) : isError ? (
-            <ErrorMessage error={error} onRetry={() => void refetch()} />
+            <ErrorState error={error} onRetry={() => void refetch()} />
           ) : data.data.length === 0 ? (
             <EmptyState />
           ) : (
             <CardGrid
               artworks={data.data}
-              iiifUrl={data.config?.iiif_url ?? DEFAULT_IIIF_URL}
+              iiifUrl={iiifUrl}
               variant={variant}
+              onSelect={(artwork, opener) => setSelected({ artwork, opener })}
             />
           )}
         </div>
       </section>
+      {selected && (
+        <Modal
+          opener={selected.opener}
+          labelledBy={detailsTitleId}
+          label="Artwork details"
+          onClose={() => setSelected(null)}
+        >
+          <ArtworkDetails
+            artwork={selected.artwork}
+            iiifUrl={iiifUrl}
+            titleId={detailsTitleId}
+          />
+        </Modal>
+      )}
     </main>
   );
 }

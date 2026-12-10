@@ -491,3 +491,259 @@ Decisions from Q&A:
 - Reloaded: still dark, "Dark theme" `aria-pressed="true"`.
 - Chose light: `data-theme="light"`, stored `light`. Two tabs were not re-tested.
 - Read console errors: none.
+
+## feature 4: card details
+
+### Prompt
+
+Add a modal window showing detailed artwork information when clicking a card in the catalog.
+Closing behavior: the modal closes on clicking a close button, pressing the Escape key, or clicking outside the modal (on the backdrop).
+Data rules: no `undefined`, `null`, or empty fields are ever displayed inside the modal. Only show non-empty values (for example: title, artist, date, image, and additional non-empty details such as medium/dimensions/provenance/credit line/department from the Art Institute of Chicago API, omitting any missing or empty field).
+Use `src/components/ArtworkCard/` (and its `.module.scss` styles) as a reference for styling and structure, and reuse the API/query layer from `src/api/artworks.ts` and `src/hooks/useArtworks.ts` if additional artwork details are fetched.
+
+Definition of Done:
+
+- Clicking a card opens a modal with more detailed information about the item, with no `undefined`, `null`, or empty fields shown.
+- The modal closes via a close button, the `Esc` key, and clicking outside the modal.
+- Verified in the browser: clicking a card opens the modal with non-empty details; closing via button, `Esc`, and backdrop click all work; and layout/states are verified.
+
+Verify the result in the browser:
+
+- Show what you checked, what you saw, and what you did not check.
+- If there are any errors in the console, list them.
+
+Before creating the plan, ask me about anything that is unclear.
+After the plan is approved, first create a section in NOTES.md titled `feature 4: card details` with subsections `Prompt`, `Plan changes`, and `Plan`.
+In `Prompt`, paste this prompt verbatim without changes.
+In `Plan changes`, list in Ukrainian what I asked to modify in the plan, or write `None`.
+In `Plan`, paste the approved plan without changes, except lower its Markdown heading levels by three (e.g., `#` becomes `####`).
+
+### Plan changes
+
+None
+
+### Plan
+
+#### Feature 4: Artwork details modal
+
+##### Context
+
+The catalog shows 12 cards (title, artist, date, image) and has no way to see more about an artwork. We are adding a modal that opens when a card is clicked. It shows the card data plus more details fetched from the AIC API: medium, dimensions, credit line, department, provenance, place of origin and artwork type. It closes with a close button, the Esc key, or a click on the backdrop. It never shows `undefined`, `null` or an empty value: any missing field is left out, along with its label.
+
+Decisions from Q&A:
+
+- Branch: from `main` (PR #3 with the theme switcher is already merged, so the theme tokens are available).
+- Fetching: on open, through a new `getArtwork(id)` in `src/api/artworks.ts` and a `useArtwork(id)` hook. The card data shows at once, and the extra details load with a loader.
+- Fields: the prompt's list (medium, dimensions, credit line, department, provenance) plus place of origin and artwork type.
+- Long text: shown in full; the text column scrolls inside the modal.
+
+##### Steps
+
+###### 0. Branch and NOTES.md (first, right after approval)
+
+- Fast-forward local `main` to `origin/main` and create `feature/card-details` from it.
+- Append `## feature 4: card details` with subsections `### Prompt` (the prompt, verbatim), `### Plan changes` (in Ukrainian, or `None`) and `### Plan` (this plan, with every heading lowered by 3 levels).
+
+###### 1. API: `src/api/artworks.ts`
+
+- Add `interface ArtworkDetails extends Artwork` with `medium_display`, `dimensions`, `credit_line`, `department_title`, `provenance_text`, `place_of_origin`, `artwork_type_title` (all `string | null`), and `interface ArtworkResponse { data: ArtworkDetails; config?: { iiif_url?: string } }`.
+- Add `getArtwork(id: number)`: `GET /artworks/{id}` with `fields` = the list fields plus the seven above. It uses the same `artic` client.
+
+###### 2. Hook: new `src/hooks/useArtwork.ts`
+
+- `useArtwork(id: number)`: `useQuery({ queryKey: ['artwork', id], queryFn: () => getArtwork(id), staleTime: 5 min, retry: 1 })`, matching `useArtworks`.
+
+###### 3. Non-empty helper: new `src/utils/text.ts`
+
+- `hasText(value: unknown): value is string` returns true only for strings that are not empty after `trim()`. Every field in the modal goes through it, so `null`, `undefined`, `''` and whitespace-only values are never rendered.
+
+###### 4. Card opens the modal: `ArtworkCard` + `CardGrid`
+
+- `ArtworkCard` gets an `onSelect: () => void` prop. The title text is wrapped in a `<button type="button" aria-haspopup="dialog">` inside the `<h2>`. Its `::after` (position absolute, inset 0) stretches over the whole card, so a click anywhere on the card opens the modal while the markup stays valid (no `<article>` inside a `<button>`).
+- Styles: `.card` gets `position: relative` and `cursor: pointer`. The button resets to inherit the font and color. On `:focus-visible` the whole card gets an outline (via `.card:has(.open-button:focus-visible)`), and on hover the Classic/Editorial borders turn `--color-text`, like other controls.
+- `CardGrid` passes `onSelect={() => onSelect(artwork)}` through a new `onSelect: (artwork: Artwork) => void` prop.
+
+###### 5. Modal: new `src/components/ArtworkModal/` (`ArtworkModal.tsx` + `ArtworkModal.module.scss`)
+
+- Props: `artwork: Artwork` (from the card), `iiifUrl: string`, `onClose: () => void`. App renders it only while an artwork is selected.
+- Native `<dialog>` opened with `showModal()` in a `useEffect`. That gives the browser's focus trap, the top layer, a `::backdrop` and focus returning to the card button on close.
+- Closing:
+  - Close button: a round 40×40 button at the top right with `aria-label="Close"` and an × icon from a new `src/assets/icons/close.svg`, drawn with CSS `mask-image` like the theme icons.
+  - Esc: the dialog's `cancel` event calls `preventDefault()` and `onClose()`, so React state stays the only source of truth.
+  - Backdrop: `onClick` on the `<dialog>` closes when `event.target === event.currentTarget`. The dialog has no padding and an inner wrapper fills it, so only clicks outside the content hit the dialog element itself.
+- Data: `const { data, status, refetch } = useArtwork(artwork.id)`, then `const details = data?.data ?? artwork`. The image URL uses `getImageUrl()` and `data?.config?.iiif_url ?? iiifUrl`.
+- Content (every item rendered only if `hasText`):
+  - Image: shown only if `image_id` is present and the image loads. On `onError` the whole image column is removed, with no "No image" placeholder. `alt` = the title.
+  - Title: `<h2 id={titleId}>` (`useId`); the dialog has `aria-labelledby` when there is a title, otherwise `aria-label="Artwork details"`.
+  - Artist: `artist_display` (multi-line, `white-space: pre-line`), otherwise `artist_title`.
+  - Date: `date_display`.
+  - Details `<dl>`, built from `[label, value]` pairs and filtered with `hasText`: Artwork type, Place of origin, Medium, Dimensions, Department, Credit line, Provenance. Values use `white-space: pre-line`. If none remain, the `<dl>` is not rendered.
+  - While pending: `Loader` with `message="Loading details…"` below the card data. On error: a short "Could not load more details." line in `--color-error` with a "Try again" button that calls `refetch()`. The card data stays visible.
+- Body scroll lock: `body:has(dialog[open]) { overflow: hidden; }` in the modal styles (`:global`).
+
+###### 6. Styles (`ArtworkModal.module.scss`), following `ArtworkCard.module.scss`
+
+- Dialog: `width: min(960px, 100% - 32px)`, `max-height: calc(100dvh - 32px)`, `padding: 0`, `--color-surface` background, a 1px `--color-border` border, `--color-text` text; `::backdrop` in `rgb(0 0 0 / 60%)`.
+- Layout: stacked on mobile (the whole dialog scrolls). From tablet up, two columns: the image at 45% with `object-fit: contain` on a `--color-placeholder` background, and the text column with `overflow-y: auto`, so long provenance scrolls while the image stays in place.
+- Typography as in the Editorial card: the title 22px/400 with a bottom border, the artist uppercase 13px, the date muted 13px; `dt` labels uppercase 11px `--color-muted` with letter-spacing, `dd` 14px.
+- Existing conventions: theme tokens only, kebab-case class names, the agreed property order, 4px spacing, `@use` mixins for breakpoints, no comments.
+
+###### 7. App: `src/App.tsx`
+
+- `const [selected, setSelected] = useState<Artwork | null>(null)`. Pass `onSelect={setSelected}` to `CardGrid`. Render `{selected && <ArtworkModal artwork={selected} iiifUrl={…same fallback as CardGrid…} onClose={() => setSelected(null)} />}`.
+
+##### Critical files
+
+`src/api/artworks.ts`, new `src/hooks/useArtwork.ts`, new `src/utils/text.ts`, `src/components/ArtworkCard/*`, `src/components/CardGrid/CardGrid.tsx`, new `src/components/ArtworkModal/*`, new `src/assets/icons/close.svg`, `src/App.tsx`, `NOTES.md`. Reused: `artic` (`src/api/client.ts`), `getImageUrl`/`DEFAULT_IIIF_URL` (`src/api/artworks.ts`), `Loader`, the `useArtworks` query options, and the theme tokens and mask-icon pattern from feature 3.
+
+##### Verification
+
+1. `npm run lint`, `npm run build` and `npm run format:check` all pass.
+2. Open http://localhost:5173 in Chrome (claude-in-chrome). As in earlier features, `api.artic.edu` is probably blocked (Cloudflare 403 seen as CORS). If so, open the API URLs directly in the tab to get real JSON for the list and for `/artworks/{id}`, patch XHR to return it, and say so in the report.
+   - Click a card: the modal opens with the title, artist and date at once, then "Loading details…", then the details list. Check that no text in the dialog is `undefined`, `null` or empty (scan `dialog.innerText`, and check that every `dd` has text).
+   - Empty fields: return a real record with some fields set to `null`, `""` and `"  "` (a test fixture) and check that those labels are missing and the image column is gone when `image_id` is null.
+   - Close with the × button, with Esc, and with a click on the backdrop. Each time the dialog closes and focus goes back to the card. Check that a click inside the content does not close it.
+   - Error state: make `/artworks/{id}` fail and check the "Could not load more details." line and Try again, with the card data still shown.
+   - Layout: a long provenance scrolls inside the text column on desktop; check a narrow width if the window can be resized (it could not in earlier features); check both themes.
+   - Keyboard: Tab to a card and press Enter, which opens the modal with focus inside it; Tab stays in the dialog.
+   - Read the console and list any errors or warnings.
+3. Report what was checked, what was seen, and what was not checked.
+
+### Changes during implementation
+
+- `dd` values in the modal got `margin: 0`; the browser's default left margin indented them relative to their labels.
+- The image failure is tied to its URL (`failedImageUrl`) instead of a boolean: the image first tried the list's IIIF URL, failed, and the flag then also hid the image when the details brought a different URL.
+- Title, date and image id use the first non-empty value from the details or the card data (`[details?.x, artwork.x].find(hasText)`), like the artist; before, an empty string in the details hid the card's date instead of falling back to it.
+
+### Code review
+
+`/code-review` found 7 issues:
+
+1. Important. `src/components/ArtworkModal/ArtworkModal.tsx`: selecting text inside the modal and releasing the mouse over the backdrop closes it, because the click then targets the `<dialog>` itself. Decision: fix.
+2. Important. `src/components/ArtworkModal/ArtworkModal.module.scss`: below the tablet breakpoint the `<dialog>` is the scroll container, so a click on its scrollbar counts as a backdrop click and closes it. Decision: fix.
+3. Important. `src/components/ArtworkModal/ArtworkModal.tsx`: nothing listens for the native `close` event; if the browser closes the dialog without a cancelable `cancel`, React still thinks it is open and card clicks show nothing until a reload. Decision: fix.
+4. Important. `src/components/ArtworkModal/ArtworkModal.tsx`: Safari and Firefox on macOS do not focus a button on click, so the opener recorded from `document.activeElement` is `<body>` and focus does not return to the card. Decision: fix.
+5. Nit. `src/components/ArtworkModal/ArtworkModal.module.scss`: on mobile the absolutely positioned × scrolls out of view with the details. Decision: fix.
+6. Pre-existing. `src/components/ArtworkCard/ArtworkCard.tsx`: an empty-string `artist_title` gives a blank artist line on the card, and the card and modal prefer different artist fields. Decision: as in feature 1, okay as is, no change.
+7. Nit. `src/components/ArtworkCard/ArtworkCard.tsx`: a card with an empty title gets an open button with no accessible name. Decision: as in feature 1, okay as is, no change.
+
+`/code-review` (second run) found 6 issues:
+
+1. Important. `src/components/ArtworkCard/ArtworkCard.module.scss`: in the Classic layout the image wrapper (`position: relative`, `order: 1`) might paint above the full-card `::after` click layer, so a click on the image might not open the modal. Decision: fix.
+2. Important. `src/components/ArtworkDetails/ArtworkDetails.tsx`: "Try again" gives no feedback while the details are refetched, because the UI only checks `status`. Decision: no change (as for the list's Try again in feature 1).
+3. Important. `src/components/Modal/Modal.tsx`: focus is lost if the opener card leaves the grid while the modal is open (e.g. a background refetch returns other artworks). Decision: no change.
+4. Nit. `src/components/ArtworkDetails/ArtworkDetails.tsx`: loading and the details error are not announced to screen readers inside the dialog. Decision: fix.
+5. Nit. `src/App.tsx`: with an empty title the dialog's `aria-labelledby` points to a missing element (browsers fall back to `aria-label`). Decision: no change.
+6. Nit. `src/components/ArtworkCard/ArtworkCard.module.scss`: the full-card click layer prevents selecting card text. Decision: no change.
+
+### After review
+
+- Fix code review finding 1: the dialog records on `pointerdown` whether the press started on the dialog itself, and a click closes it only if both the press and the click hit the backdrop.
+- Fix code review finding 2: the `<dialog>` has `overflow: hidden` and the inner `.content` wrapper scrolls on mobile, so the scrollbar belongs to the wrapper, not the dialog.
+- Fix code review finding 3: `onClose` on the `<dialog>` calls the parent's `onClose` when the dialog was closed natively (`dialog.open` is false).
+- Fix code review finding 4: the card passes its open button (`event.currentTarget`) up through `CardGrid`; `App` keeps `{ artwork, opener }` and the modal focuses that button on close.
+- Fix code review finding 5: the × sits in a zero-height `position: sticky` bar at the top of the scrolling wrapper on mobile (absolutely positioned from tablet up).
+- Use a portal for the modal and split it into a container and content: `index.html` has a separate `<div id="modal-root">`; `src/components/Modal/` is a generic container that renders into it with `createPortal` and accepts `children` (the `<dialog>`, the ×, closing by button/Esc/backdrop/native close, focus return, scroll lock); `src/components/ArtworkDetails/` holds the artwork content (data fetching, image, title, artist, date, details list, loading and error states). `App` composes `<Modal labelledBy={…} label="Artwork details"><ArtworkDetails titleId={…} /></Modal>`; `ArtworkModal` was removed. The × bar is now sticky at all widths, and on tablet and up `ArtworkDetails` caps its own height so only its text column scrolls.
+- Explain the title's spacing: `padding-bottom` and `margin-bottom` (12px each) center the divider between the title and the artist; `padding-right: 48px` keeps the title clear of the × (40px button + 8px gap). No code change.
+- Write `FIELDS` and `DETAIL_FIELDS` in `src/api/artworks.ts` the same way: both are arrays of field names joined with `,`, and `DETAIL_FIELDS` starts from `FIELDS`. The request strings are unchanged.
+- Rename `FIELDS` to `CARD_FIELDS` (the fields a catalog card needs, used by the list and search requests); `DETAIL_FIELDS` starts from `CARD_FIELDS`.
+- Explain the difference between the empty state and the error message: `ErrorMessage` is shown when the request fails (red text, the error, Try again); `EmptyState` when it succeeds with no artworks (muted "No artworks found", no retry). No code change.
+- Explain why `ErrorMessage` and `EmptyState` had different names: they were created in different features (1 and 2) and their names were never aligned, although both are status blocks shown instead of the grid. No code change.
+- Rename `ErrorMessage` to `ErrorState` (folder, files, component, props interface and the import in `App.tsx`) so it matches `EmptyState`.
+- Suggest names that make the two request functions easy to tell apart. No code change.
+- Rename `getArtworks` to `getArtworkList` and `getArtwork` to `getArtworkDetails` (`src/api/artworks.ts`, `useArtworks.ts`, `useArtwork.ts`).
+- Rename the hooks and response types the same way: `useArtworks` to `useArtworkList` (`src/hooks/useArtworkList.ts`), `useArtwork` to `useArtworkDetails` (`src/hooks/useArtworkDetails.ts`), `ArtworksResponse` to `ArtworkListResponse`, `ArtworkResponse` to `ArtworkDetailsResponse`.
+- Explain why `hasText` is needed: it treats `null`, `undefined`, `""` and whitespace-only strings as empty, so the modal never shows a label with an empty value, and its `value is string` type guard lets TypeScript narrow the values. No code change.
+- Answer whether the cards use `hasText`: no, they used `??` and truthiness checks from feature 1. No code change.
+- Use the same checks and placeholders for the cards and the details: new `src/utils/artwork.ts` with `firstText(...)` (the first value that passes `hasText`), `getArtistName` (card: `artist_title`, then the first line of `artist_display`) and `getArtistDisplay` (modal: the full `artist_display`, then `artist_title`), both falling back to `UNKNOWN_ARTIST` ("Unknown artist"). A shared `src/components/ImagePlaceholder/` ("No image", `aria-hidden`) is used by both the card and the modal; the modal now shows it when there is no image or the image fails, instead of removing the image column. The title, the date and the modal's detail rows are still not rendered when empty. `CardGrid` builds the image URL only when `firstText(image_id)` has a value.
+- Explain what `firstText` does: it returns the first argument that passes `hasText`, or `undefined`. No code change.
+- Suggest other names for `firstText`. No code change.
+- Rename `firstText` to `getFirstNonEmpty`: functions that return a value start with `get`; boolean checks such as `hasText` do not.
+- Rename the `src/utils/` folder to `src/helpers/` (`artwork.ts`, `text.ts`) and update the imports in `ArtworkCard.tsx`, `CardGrid.tsx` and `ArtworkDetails.tsx`.
+- Fix second code review finding 1: the card's `.open-button::after` click layer has `z-index: 1`.
+- Fix second code review finding 4: `ArtworkDetails` has an always-mounted, visually hidden `<p role="status">` whose text comes from `STATUS_ANNOUNCEMENTS` ("Loading details…", "Details loaded.", empty on error), and the details error block has `role="alert"`.
+
+### Browser check
+
+- Opened http://localhost:5173 (1512 px viewport): "Failed to load artworks. / Network Error", as in features 1–3.
+- Opened the `/artworks?limit=12` API URL directly in the tab: a Cloudflare "Verifying…" page passed on its own after about 5 s without any interaction, then the JSON with 12 artworks; kept it.
+- Opened `/artworks/16568` with the detail fields (a mistyped id; meant 16571): not used.
+- Opened `/artworks/16571` with the detail fields: a real record with all 7 detail fields (provenance 1,205 characters); kept it.
+- Opened `/artworks/21967` with the detail fields: a real record with `artist_title: null`; kept it.
+- Went back to localhost, patched XHR to return that data after 800 ms and clicked Try again: 12 cards, each with an open button (`aria-haspopup="dialog"`).
+- Clicked the measured center of the Monet card's image: the Monet modal opened with the title, "Claude Monet (French, 1840–1926)" and "1877" right away and "Loading details…"; focus on Close; `body` overflow `hidden`.
+- Waited for the details: 7 labels (Artwork type, Place of origin, Medium, Dimensions, Department, Credit line, Provenance), no empty `dd`, no `undefined`/`null` text; the provenance scrolled inside the text column (844 px of content in 704 px); the real image failed to load (blocked by the browser), so the image column was removed.
+- After setting `dd` `margin: 0`, measured the modal: labels and values both start at x = 309.
+- Clicked the ×: the dialog was removed, focus went back to the Monet card, `body` overflow `visible`.
+- Pressed Enter on the focused card: the modal opened with the 7 details from cache, without a new request or loader.
+- Pressed Tab three times: focus stayed on Close, the only focusable element in the dialog.
+- Pressed Esc: the dialog closed and focus went back to the Monet card.
+- Clicked the vase card: artist "Korea" (from `artist_display`), 7 details; no image (the image-failure flag stayed set after the URL changed; fixed afterwards).
+- Clicked inside the content: the modal stayed open.
+- Clicked the backdrop: the modal closed and focus went back to the vase card.
+- After the image fix, opened the vase with its IIIF URL pointed at the local `favicon.svg` (a test fixture): the image showed in a 431 px column (45%) next to a 527 px text column, `alt` = the title.
+- Pressed Esc: the modal closed.
+- Opened "The Bewitched Mill" with a fixture (the vase record with `artist_display: null`, `artist_title: ""`, `date_display: "   "`, `image_id: null`, `medium_display: "  "`, `dimensions: null`, `provenance_text: ""`, `credit_line: ""`, no `place_of_origin`): no details showed, because a 9021 request had already been made before the fixture existed and returned `{data:null}`; the modal showed only the card data, with no empty fields.
+- Listed the requests made so far: list, 16571, 21967, 2848, 9021; the 2848 and 9021 requests were not explained at this point.
+- Opened "Brushstroke with Spatter" with the same fixture: only "Artwork type: Vessel" and "Department: Arts of Asia"; artist and date from the card ("Roy Lichtenstein", "1966"); no image column; no empty `dd`.
+- Opened the Monet modal by script: the Monet title.
+- Clicked inside the content over a card underneath: the same modal stayed open, no new request.
+- Clicked the backdrop over another card: the modal closed, no new request; focus went to the last card focused by a real click, because this modal had been opened by a script `click()`.
+- Reloaded, patched XHR with the fixture and opened "The Bewitched Mill" from a clean cache: "Artwork type: Vessel" and "Department: Arts of Asia" only; artist "Franz Marc (German, 1880–1916)" and date "1913" from the card; no image column; no `undefined`/`null` text.
+- Made `/artworks/24306` fail with 500 and opened "Blue and Green Music": after 2 requests (`retry: 1`), "Could not load more details." in `rgb(163, 58, 42)` with Try again; title, artist and date still shown.
+- Removed the failure and clicked Try again: the 7 details loaded and the error line disappeared.
+- Switched to the dark theme and opened the Monet modal: background `rgb(38, 37, 34)`, text `rgb(236, 235, 230)`, border `rgb(58, 56, 52)`, labels `rgb(143, 139, 130)`; the text column was already scrolled down (`scrollTop` 8, then 140 on a second read) without my scrolling.
+- Set the text column's `scrollTop` to 0 and sampled it for 2 s: it stayed at 0.
+- Closed and reopened the Monet modal and sampled `scrollTop` for 2 s: it stayed at 0; the earlier scroll was not reproduced and its cause was not found.
+- Reloaded and chose light: `data-theme="light"`, stored `light`, as before the check.
+- Patched XHR, opened the Monet modal and clicked ×: 7 details, then the modal closed.
+- Opened the vase and sent a `cancel` event to the dialog (as Esc does): the modal closed.
+- Opened "Green Mountains, Canada" and sent a click to the dialog element (as a backdrop click does): the modal closed.
+- Read the console with tracking on for that flow: only the Vite `connecting…`/`connected.` debug messages, no errors or warnings.
+- After the first code review fixes, opened the list and `/artworks/16571` API URLs in a new tab: the Cloudflare check passed on its own and reloaded the page; kept the data.
+- Opened http://localhost:5173, patched XHR so every detail request returns the Monet record under the card's id and clicked Try again: 12 cards.
+- Clicked a card at coordinates measured right after `scrollIntoView`: "Brushstroke with Spatter" opened instead of the Monet card, because the page's smooth scroll (`scroll-behavior: smooth`) was still running; this is the likely cause of the 2848/9021 requests seen earlier.
+- Dragged from the provenance text to the backdrop: text was selected and the modal stayed open.
+- Clicked the backdrop: the modal closed and focus went back to the "Brushstroke with Spatter" card.
+- Blurred the focus and opened the Monet card with a script `click()`: the modal opened.
+- Called `dialog.close()`: the dialog was removed from the DOM and focus went to the Monet card's button.
+- Clicked the Monet card again by script: the modal opened.
+- Resized the window to 420×800: the viewport stayed 1512 px wide.
+- Embedded the app in a 390×700 same-origin iframe (386 px viewport), patched its XHR and opened the Monet card: the `<dialog>` had `overflow: hidden` and did not scroll; the `.content` wrapper scrolled (1,232 px of content in 662 px).
+- Scrolled the wrapper by 450 px: the × stayed at the top (y = 29 before and after), on the right edge of the dialog.
+- Sent `pointerdown` and `click` to the scroll wrapper (what a scrollbar press now targets): the modal stayed open.
+- Read the console: only the Vite `connecting…`/`connected.` debug messages, no errors or warnings.
+- After the portal refactor, opened the list and `/artworks/16571` API URLs in a new tab: the Cloudflare check passed on its own; kept the data.
+- Opened http://localhost:5173 (500×713 viewport in this window), patched XHR and clicked Try again: 12 cards inside `#root`, `#modal-root` empty.
+- Clicked the Monet card after an instant scroll: the `<dialog>` was a child of `#modal-root`, not inside `#root`; its name came from the title (`aria-labelledby`); focus on Close; "Loading details…", then 7 details, no empty `dd`, no `undefined`/`null` text; stacked layout, the wrapper scrolled.
+- Scrolled down with the mouse wheel: the wrapper scrolled 385 px and the × stayed at y = 29, covering the end of one text line.
+- Clicked the ×: `#modal-root` was empty again, focus went back to the Monet card, `body` overflow `visible`.
+- Pressed Enter and then Esc on the focused card: `#modal-root` was empty and focus was on the Monet card, with one detail request in total; whether the modal opened in between was not checked.
+- Pressed Enter: the modal opened with 7 details.
+- Pressed Esc: the modal closed.
+- Reopened the card by script and clicked the 16 px backdrop strip on the left: the modal closed and focus went back to the Monet card.
+- Resized the window to 1512×860: the viewport stayed 500 px wide.
+- Opened the Monet modal by script: the stacked layout, because the viewport was still 500 px.
+- Opened the vase with an empty title in the details and its IIIF URL pointed at the local `favicon.svg` (test fixtures): the title fell back to the card's title, so the empty-title name fallback was not reached; the image showed full width above the text, with the × over it.
+- Embedded the app in a 1,100×700 same-origin iframe and opened the vase: the dialog was in the iframe's `#modal-root`; two columns (image 431 px, text 527 px); the outer wrapper did not scroll; the text column scrolled (1,033 px in 666 px).
+- Scrolled the text column by 300 px: the × stayed at y = 29.
+- Read the console with tracking on from page load: only the Vite `connecting…`/`connected.` debug messages, no errors or warnings.
+- After the shared checks, opened the list API URL in a new tab and read it after 6 s: still the Cloudflare "Just a moment…" page, no data.
+- Opened the list API URL again and waited 10 s: the check passed on its own and the JSON loaded; kept it.
+- Opened `/artworks/16571` with the detail fields: the JSON loaded; kept it.
+- Opened http://localhost:5173 (1512 px viewport), changed card 2848 in the list data to `artist_title: ""`, `artist_display: "   "`, `date_display: "   "`, `image_id: null` (a test fixture), patched XHR and clicked Try again: 12 cards.
+- Read the cards: "Scene from Bohemian Life" with "Unknown artist", the "No image" placeholder and no trailing ", " in the Classic title; the Monet card "Claude Monet"; the vase "Korea"; the real images were blocked, so those cards also showed "No image".
+- Opened the "Scene from Bohemian Life" modal: "Unknown artist", no date line, the "No image" placeholder (`aria-hidden="true"`) in a 431×683 image column, 7 details, no empty `dd`, no `undefined`/`null` text.
+- Opened the Monet modal: "Claude Monet (French, 1840–1926)", date "1877", the "No image" placeholder.
+- Opened the vase modal: after 800 ms no placeholder yet (the image was still loading).
+- Opened the vase modal again and sampled it for 3 s: the "No image" placeholder the whole time.
+- Opened the "Scene from Bohemian Life" modal and took a screenshot: the "No image" column on the left, "Unknown artist", no date, the details on the right.
+- Read the console after clearing it on page load: no messages, no errors.
+- After the second code review fixes, opened the list and `/artworks/16571` API URLs in a new tab: the Cloudflare check passed on its own after waiting 10 s; kept the data.
+- Opened http://localhost:5173, patched XHR (800 ms delay; `/artworks/24306` fails with 500) and clicked Try again: 12 cards.
+- Switched between Classic, Gallery and Editorial and checked `elementFromPoint` at the Monet image's center: the card's open button in all three layouts.
+- Overrode the new `z-index` with `auto` and checked again: still the open button in all three layouts, so in Chrome the image did not cover the click layer before the fix either.
+- In Classic, clicked the center of the Monet image: the Monet modal opened; the hidden status line read "Loading details…", then "Details loaded." in the same element; 7 details.
+- Closed it and opened "Blue and Green Music" (details fail): the `role="alert"` block read "Could not load more details." with Try again; the status line was empty; 2 live regions in the dialog.
+- Read the console after clearing it on page load: no messages, no errors.
+- Not checked: real images (blocked by the browser), a real scrollbar drag on a narrow window, Safari and Firefox, the "Artwork details" fallback name with a truly empty title.

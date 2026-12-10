@@ -1,11 +1,11 @@
-import styles from './ErrorMessage.module.scss';
+import styles from './ErrorState.module.scss';
 
-interface ErrorMessageProps {
+interface ErrorStateProps {
   error: Error;
   onRetry: () => void;
 }
 
-export function ErrorMessage({ error, onRetry }: ErrorMessageProps) {
+export function ErrorState({ error, onRetry }: ErrorStateProps) {
   return (
     <div className={styles.error} role="alert">
       <p className={styles.title}>Failed to load artworks.</p>

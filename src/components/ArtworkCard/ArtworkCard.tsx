@@ -1,20 +1,28 @@
 import { useState } from 'react';
 import type { Artwork } from '../../api/artworks';
 import type { CardVariant } from '../../types/variant';
+import { getFirstNonEmpty, getArtistName } from '../../helpers/artwork';
+import { ImagePlaceholder } from '../ImagePlaceholder/ImagePlaceholder';
 import styles from './ArtworkCard.module.scss';
 
 interface ArtworkCardProps {
   artwork: Artwork;
   imageUrl: string | null;
   variant: CardVariant;
+  onSelect: (opener: HTMLElement) => void;
 }
 
-export function ArtworkCard({ artwork, imageUrl, variant }: ArtworkCardProps) {
-  const { title, artist_title, artist_display, date_display } = artwork;
-  const artist =
-    artist_title ?? artist_display?.split('\n')[0] ?? 'Unknown artist';
+export function ArtworkCard({
+  artwork,
+  imageUrl,
+  variant,
+  onSelect,
+}: ArtworkCardProps) {
+  const title = getFirstNonEmpty(artwork.title);
+  const artist = getArtistName(artwork);
+  const date = getFirstNonEmpty(artwork.date_display);
   const [imageFailed, setImageFailed] = useState(false);
-  const showDateInTitle = variant === 'classic' && date_display;
+  const showDateInTitle = variant === 'classic' && date !== undefined;
 
   const imageBlock = (
     <div className={styles['image-wrapper']}>
@@ -27,9 +35,7 @@ export function ArtworkCard({ artwork, imageUrl, variant }: ArtworkCardProps) {
           onError={() => setImageFailed(true)}
         />
       ) : (
-        <div className={styles['image-placeholder']} aria-hidden="true">
-          No image
-        </div>
+        <ImagePlaceholder />
       )}
     </div>
   );
@@ -39,12 +45,19 @@ export function ArtworkCard({ artwork, imageUrl, variant }: ArtworkCardProps) {
       {imageBlock}
       <div className={styles.content}>
         <h2 className={styles.title}>
-          {title}
-          {showDateInTitle && `, ${date_display}`}
+          <button
+            type="button"
+            className={styles['open-button']}
+            aria-haspopup="dialog"
+            onClick={(event) => onSelect(event.currentTarget)}
+          >
+            {title}
+            {showDateInTitle && `, ${date}`}
+          </button>
         </h2>
         <p className={styles.artist}>{artist}</p>
-        {variant === 'editorial' && date_display && (
-          <p className={styles.date}>{date_display}</p>
+        {variant === 'editorial' && date !== undefined && (
+          <p className={styles.date}>{date}</p>
         )}
       </div>
     </article>
