@@ -8,14 +8,13 @@ interface VariantSwitcherProps {
 
 export function VariantSwitcher({ value, onChange }: VariantSwitcherProps) {
   return (
-    <div className={styles.switcher} role="radiogroup" aria-label="Card layout">
+    <div className={styles.switcher} role="group" aria-label="Card layout">
       <span className={styles.label}>Layout</span>
       {CARD_VARIANTS.map((variant) => (
         <button
           key={variant}
           type="button"
-          role="radio"
-          aria-checked={value === variant}
+          aria-pressed={value === variant}
           className={
             value === variant
               ? `${styles.option} ${styles.selected}`

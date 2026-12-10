@@ -111,7 +111,13 @@ Decisions from Q&A:
 
 ### Code review
 
-None
+`/code-review` found 5 issues:
+
+1. Important. `src/App.tsx`: after a failed load, clicking "Try again" shows no loader; the old error stays until the retry settles (up to ~20s with the 10s timeout and `retry: 1`). Decision: it works, no change.
+2. Important. `src/components/ArtworkCard/ArtworkCard.tsx`: the `??` artist fallback does not catch an empty `artist_title`/`artist_display`, so the artist line can be empty instead of "Unknown artist". Decision: okay as is, no change.
+3. Nit. `src/components/ArtworkCard/ArtworkCard.tsx`: `title` is used without a null check (empty heading, "null (image unavailable)" label). Decision: okay as is, no change.
+4. Nit. `src/components/VariantSwitcher/VariantSwitcher.tsx`: `role="radiogroup"`/`role="radio"` without arrow-key handling or roving `tabIndex`. Decision: fix.
+5. Nit. `src/components/Header/Header.tsx`: "Writings" and "Resources" are plain `<span>`s inside `<nav>`, so they can't be focused or clicked. Decision: fix, make them disabled.
 
 ### After review
 
@@ -130,6 +136,8 @@ None
 - Use meaningful class names (`.nav` to `.navigation`, plus `.media`, `.body`, `.placeholder`, `.text` and `.button` renamed to descriptive names).
 - Make all SCSS class names lowercase with `-` (`.tab-item`, `.image-wrapper`, `.image-placeholder`, `.retry-button`).
 - Explain the CORS error on `GET /artworks`: `api.artic.edu` answers with a `403` Cloudflare challenge page (`cf-mitigated: challenge`) that has no `Access-Control-Allow-Origin` header, so the browser reports it as CORS. No code change was made.
+- Fix code review finding 4: the layout switcher became a `role="group"` of toggle buttons with `aria-pressed` (radio roles removed).
+- Fix code review finding 5: the header tabs became buttons; "Artworks" has `aria-current="page"`, "Writings" and "Resources" are `disabled`.
 
 ### Browser check
 
@@ -146,3 +154,7 @@ None
 - Resized the window to 390x844: the viewport stayed 1512px wide, so the mobile layout was not checked.
 - Read console errors: none.
 - After the box model change, reloaded http://localhost:5173 and measured: section 1512px wide with padding `80px 0 96px` and the linen background; container 1240px wide with `margin: 0 136px` and `padding: 0 20px`; no horizontal overflow; the error message was shown; no console errors.
+- After the code review fixes, opened http://localhost:5173 (viewport 375px wide): "Artworks" is an enabled button with `aria-current="page"`; "Writings" and "Resources" are disabled buttons with a `not-allowed` cursor; the switcher has `role="group"` and no radio roles; Classic has `aria-pressed="true"`.
+- Clicked Gallery: `aria-pressed` changed to gallery true, classic and editorial false.
+- Pressed Tab twice from the Gallery button: focus moved to Editorial, then to Try again.
+- Read console errors: none.

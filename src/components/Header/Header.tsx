@@ -15,14 +15,16 @@ export function Header() {
                   \
                 </span>
               )}
-              <span
+              <button
+                type="button"
                 className={
                   i === 0 ? `${styles.tab} ${styles.active}` : styles.tab
                 }
                 aria-current={i === 0 ? 'page' : undefined}
+                disabled={i !== 0}
               >
                 {tab}
-              </span>
+              </button>
             </li>
           ))}
         </ul>
