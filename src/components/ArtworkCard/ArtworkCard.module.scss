@@ -1,4 +1,3 @@
-@use '../../styles/abstracts/variables' as *;
 @use '../../styles/abstracts/mixins' as *;
 
 .card {
@@ -10,7 +9,7 @@
 .image-wrapper {
   position: relative;
   overflow: hidden;
-  background: $color-gray-lighter;
+  background: var(--color-placeholder);
 }
 
 .image {
@@ -28,23 +27,23 @@
   font-size: 12px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: $color-gray;
+  color: var(--color-muted);
 }
 
 .title {
   font-weight: 500;
-  color: $color-black;
+  color: var(--color-text);
 }
 
 .artist {
-  color: $color-gray;
+  color: var(--color-muted);
 }
 
 .classic {
   padding: 16px;
-  background: $color-ivory;
-  border: 1px solid $color-gray-light;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 6%);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 1px 2px var(--color-shadow);
 
   .content {
     margin-bottom: 24px;
@@ -103,8 +102,8 @@
 }
 
 .editorial {
-  background: $color-ivory;
-  border-top: 1px solid $color-black;
+  background: var(--color-surface);
+  border-top: 1px solid var(--color-text);
 
   @include tablet {
     flex-direction: row;
@@ -135,19 +134,19 @@
     font-size: 22px;
     font-weight: 400;
     line-height: 1.2;
-    border-bottom: 1px solid $color-gray-light;
+    border-bottom: 1px solid var(--color-border);
   }
 
   .artist {
     font-size: 13px;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: $color-black;
+    color: var(--color-text);
   }
 
   .date {
     margin-top: 4px;
     font-size: 13px;
-    color: $color-gray;
+    color: var(--color-muted);
   }
 }

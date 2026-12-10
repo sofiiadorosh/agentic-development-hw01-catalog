@@ -1,9 +1,8 @@
-@use './styles/abstracts/variables' as *;
 @use './styles/abstracts/mixins' as *;
 
 .section {
   padding: 40px 0;
-  background-color: $color-linen;
+  background-color: var(--color-background);
 
   @include tablet {
     padding: 64px 0;

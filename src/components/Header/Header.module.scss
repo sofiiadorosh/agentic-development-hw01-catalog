@@ -1,8 +1,13 @@
-@use '../../styles/abstracts/variables' as *;
 @use '../../styles/abstracts/mixins' as *;
 
 .header {
   margin-bottom: 32px;
+}
+
+.toolbar {
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: flex-end;
 }
 
 .title {
@@ -20,7 +25,7 @@
 
 .navigation {
   padding-top: 12px;
-  border-top: 1px solid $color-gray;
+  border-top: 1px solid var(--color-border-strong);
 }
 
 .tabs {
@@ -36,7 +41,7 @@
 }
 
 .separator {
-  color: $color-gray;
+  color: var(--color-muted);
 }
 
 .tab {
@@ -45,7 +50,7 @@
   font-weight: 400;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: $color-gray;
+  color: var(--color-muted);
   background: transparent;
   border: none;
   cursor: pointer;
@@ -55,12 +60,12 @@
   }
 
   &:focus-visible {
-    outline: 2px solid $color-black;
+    outline: 2px solid var(--color-text);
     outline-offset: 4px;
   }
 }
 
 .active {
   font-weight: 500;
-  color: $color-black;
+  color: var(--color-text);
 }
