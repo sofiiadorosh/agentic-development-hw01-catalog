@@ -1,0 +1,148 @@
+# Notes
+
+## feature 1: create cards
+
+### Prompt
+
+Create a catalog page with cards. For the card design and content, propose several layout/style variants (displaying artwork image, title, and artist, with no modal window).
+Fetch the data from Artworks: Art Institute of Chicago API (https://api.artic.edu/docs).
+API Documentation: https://api.artic.edu/docs/#introduction
+Stack: Refer to the attached screenshot with style examples. Use axios and TanStack Query.
+
+Definition of Done:
+
+- 12 cards are displayed on the page.
+- A loader is shown while data is fetching.
+- An error message is displayed if the request fails.
+
+Verify the result in the browser:
+
+- Show what you checked, what you saw, and what you did not check.
+- If there are any errors in the console, list them.
+
+Workflow instructions:
+
+- Before creating the plan, ask me about anything that is unclear.
+- After the plan is approved, first create a section in `NOTES.md` titled `feature 1: create cards` with subsections `Prompt`, `Plan changes`, and `Plan`.
+- In `Prompt`, paste this prompt verbatim without changes.
+- In `Plan changes`, list what I asked to modify in the plan, or write `None`.
+- In `Plan`, paste the approved plan without changes, except lower its Markdown heading levels by three (e.g., `#` becomes `####`).[Image #2]
+
+### Plan changes
+
+None
+
+### Plan
+
+#### Feature 1: Catalog page with artwork cards
+
+##### Context
+
+The project is an empty React 19 + TS + Vite + SCSS scaffold (`src/App.tsx` renders an empty `<main>`). We need a catalog page, "THE COLLECTION", styled like the reference screenshot (warm off-white background, thin geometric sans, uppercase small headings, thin card borders). It shows 12 artworks from the Art Institute of Chicago API, fetched with axios and TanStack Query. It has a loader, an error state, and several card layout variants you can switch between on the page. There is no modal.
+
+Decisions from Q&A:
+
+- Variants: 3 card variants with a live switcher above the grid.
+- Data: plain first page, `GET /artworks?limit=12`. Cards without `image_id` show a placeholder.
+- Notes: rename `Notes.md` to `NOTES.md` with `git mv`, then append the feature section.
+- Styling: SCSS Modules per component, reusing `src/styles/abstracts/*`. Add the Google Font "Jost".
+
+##### Steps
+
+###### 0. NOTES.md (first, right after approval)
+
+- `git mv Notes.md NOTES.md`, then append `## feature 1: create cards` with subsections `### Prompt` (the prompt, verbatim), `### Plan changes` (`None` unless changes were asked for) and `### Plan` (this plan, with every heading lowered by 3 levels).
+
+###### 1. Dependencies
+
+- `npm i axios @tanstack/react-query`
+
+###### 2. API layer
+
+- `src/api/client.ts`: axios instance with `baseURL: 'https://api.artic.edu/api/v1'` and a 10s timeout.
+- `src/api/artworks.ts`:
+  - Types `Artwork { id; title; artist_title: string | null; artist_display; date_display; image_id: string | null }` and `ArtworksResponse { data: Artwork[]; config: { iiif_url: string } }`.
+  - `fetchArtworks()` calls `GET /artworks` with params `{ limit: 12, fields: 'id,title,artist_title,artist_display,date_display,image_id' }`.
+  - `getImageUrl(iiifUrl, imageId)` returns `${iiifUrl}/${imageId}/full/843,/0/default.jpg`. This is the AIC-recommended size.
+- `src/hooks/useArtworks.ts`: `useQuery({ queryKey: ['artworks', { limit: 12 }], queryFn: fetchArtworks, staleTime: 5 min, retry: 1 })`.
+
+###### 3. Query provider
+
+- `src/main.tsx`: create a `QueryClient` and wrap `<App />` in `QueryClientProvider`.
+
+###### 4. Components (each with a `*.module.scss` file)
+
+- `src/components/Header/`: "THE COLLECTION" title, a thin rule, and the "ARTWORKS \ WRITINGS \ RESOURCES" tabs. Only ARTWORKS is active; the other two are decorative.
+- `src/components/VariantSwitcher/`: a segmented control (`role="radiogroup"`) with the options Classic / Gallery / Editorial.
+- `src/components/ArtworkCard/`: `ArtworkCard({ artwork, imageUrl, variant })` renders one `<article>` and sets the class from `variant`:
+  - **Classic** (as in the screenshot): thin-bordered card; uppercase title + `, date` on top, muted uppercase artist below, image at the bottom with a fixed aspect ratio (4:3, `object-fit: cover`).
+  - **Gallery**: image first and full-bleed (aspect 1:1), no border; title in serif-like weight and artist small underneath. Hover gives a slight image zoom.
+  - **Editorial**: horizontal layout on tablet and up (image left at 40%, text right with a large title, artist, date and a thin divider); stacked on mobile.
+  - Images use `loading="lazy"` and `alt={title}`. If there is no `image_id`, a neutral placeholder block with the text "No image" is shown.
+- `src/components/CardGrid/`: a `<ul>` responsive grid: 1 column on mobile, 2 on tablet, and 4 on desktop for Classic/Gallery; 1 on mobile and 2 on tablet and desktop for Editorial.
+- `src/components/Loader/`: a CSS spinner with `role="status"` and the text "Loading artworks…".
+- `src/components/ErrorMessage/`: `role="alert"`, the message "Failed to load artworks." plus the axios error message, and a "Try again" button that calls `refetch()`.
+
+###### 5. App
+
+- `src/App.tsx`: keeps `variant` state (default `'classic'`) and uses `useArtworks()`. It renders Header, VariantSwitcher, and then `isPending` → Loader, `isError` → ErrorMessage, otherwise CardGrid with 12 ArtworkCards.
+
+###### 6. Styles
+
+- `_variables.scss`: add the palette (`$color-bg: #ecebe6`, `$color-text: #1a1a1a`, `$color-muted: #9a9890`, `$color-border: #d6d4cc`) and `$font-family-base: 'Jost', system-ui, …`.
+- `index.html`: Google Fonts link for Jost (weights 300/400/500).
+- `_typography.scss`: body background `$color-bg`.
+- Modules use `@use '../../styles/abstracts/variables' as *;` and the `tablet`/`desktop` mixins.
+
+##### Critical files
+
+`package.json`, `src/main.tsx`, `src/App.tsx`, `src/api/*`, `src/hooks/useArtworks.ts`, `src/components/**`, `src/styles/abstracts/_variables.scss`, `src/styles/core/_typography.scss`, `index.html`, `NOTES.md`.
+
+##### Verification
+
+1. `npm run lint`, `npm run build` (tsc + vite) and `npm run format:check` all pass.
+2. Run `npm run dev` and open it in Chrome (claude-in-chrome):
+   - Count `article` elements: there should be 12. Check that titles, artists and images render.
+   - Switch all 3 variants and take a screenshot of each. Check the layout at mobile/tablet/desktop widths.
+   - Loader: throttle the network or check for `role="status"` before the data arrives (reload with the cache cleared).
+   - Error: temporarily block `api.artic.edu` (for example, by overriding fetch through DevTools/JS, or by temporarily pointing baseURL to an invalid host) and confirm the `role="alert"` message and the retry button. Revert afterwards.
+   - Read console messages and list any errors or warnings.
+3. Report what was checked, what was seen, and what was not checked.
+
+### Code review
+
+None
+
+### After review
+
+- Rename color variables so each name reflects its color (`$color-text` merged into `$color-black`; `$color-linen`, `$color-ivory`, `$color-gray`, `$color-gray-light`, `$color-gray-lighter`, `$color-brick-red`).
+- Rename the page `<title>` to `The Art Institute of Chicago`.
+- Build a correct box model: a `section` with only top/bottom padding and a full-width background, and inside it a `div.container` with `max-width`, `margin: 0 auto` and `padding: 0 20px`.
+- Keep spacing symmetric top/bottom and left/right, on a 4px system.
+- Remove comments and do not create a spacing function (`space()` was removed and its values were written back as px).
+- Check the `@use '../abstracts/variables' as *;` import. The imports were mixed and `App.module.scss` failed to build with `Undefined mixin`. All files now import `variables` (plus `mixins` where used) explicitly, and `_index.scss` was removed.
+- Order SCSS properties: position, spacing (margin, padding), display and related properties, font, color, background, border, transition. Applied to all styles.
+- Put `width` and `height` before spacing.
+- Put all media rules inside selectors (the Editorial card's tablet block was split into `.editorial`, `.media` and `.body`).
+- Nest `.image` inside `&:hover` in the Gallery card.
+- Rename `fetchArtworks` to `getArtworks`.
+- Rename `apiClient` to `artic`.
+- Use meaningful class names (`.nav` to `.navigation`, plus `.media`, `.body`, `.placeholder`, `.text` and `.button` renamed to descriptive names).
+- Make all SCSS class names lowercase with `-` (`.tab-item`, `.image-wrapper`, `.image-placeholder`, `.retry-button`).
+- Explain the CORS error on `GET /artworks`: `api.artic.edu` answers with a `403` Cloudflare challenge page (`cf-mitigated: challenge`) that has no `Access-Control-Allow-Origin` header, so the browser reports it as CORS. No code change was made.
+
+### Browser check
+
+- Opened http://localhost:5173 at 1440px: saw the "Failed to load artworks." error with "Network Error" and a Try again button; 0 cards; the Jost font loaded.
+- Reloaded the page: both `GET /artworks` requests failed with `net::ERR_FAILED, CORS (MissingAllowOriginHeader)`; the console had only Vite debug messages and no errors.
+- Opened `https://api.artic.edu/api/v1/artworks?limit=1&fields=id,title` directly in the tab: saw the JSON response.
+- Reloaded http://localhost:5173: the same CORS failures and the same error message.
+- Opened the `limit=12` API URL directly in the tab: read the 12 artworks from the JSON and used them as test data.
+- On localhost, patched XHR to return that test data and clicked Try again: saw "Loading artworks…", then 12 cards; images did not load (0 of 12) and showed alt text; card 8 showed "KOREA" as the artist.
+- Read the network requests for images: all `www.artic.edu/iiif` requests failed with `net::ERR_BLOCKED_BY_ORB`.
+- After adding the image fallback, reloaded, patched XHR and clicked Try again: 12 cards in the Classic layout, each with a "No image" placeholder.
+- Clicked Gallery: square image placeholders with the title and artist below, 4 columns.
+- Clicked Editorial: 12 cards, image on the left and text on the right (`flex-direction: row`), 2 columns.
+- Resized the window to 390x844: the viewport stayed 1512px wide, so the mobile layout was not checked.
+- Read console errors: none.
+- After the box model change, reloaded http://localhost:5173 and measured: section 1512px wide with padding `80px 0 96px` and the linen background; container 1240px wide with `margin: 0 136px` and `padding: 0 20px`; no horizontal overflow; the error message was shown; no console errors.

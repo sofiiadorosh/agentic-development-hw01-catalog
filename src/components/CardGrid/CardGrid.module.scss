@@ -1,0 +1,27 @@
+@use '../../styles/abstracts/variables' as *;
+@use '../../styles/abstracts/mixins' as *;
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+
+  @include tablet {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.classic,
+.gallery {
+  @include desktop {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+.gallery {
+  row-gap: 32px;
+}
+
+.editorial {
+  gap: 24px;
+}
