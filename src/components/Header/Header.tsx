@@ -1,10 +1,17 @@
+import { useTheme } from '../../hooks/useTheme';
+import { ThemeSwitcher } from '../ThemeSwitcher/ThemeSwitcher';
 import styles from './Header.module.scss';
 
 const TABS = ['Artworks', 'Writings', 'Resources'];
 
 export function Header() {
+  const { theme, setTheme } = useTheme();
+
   return (
     <header className={styles.header}>
+      <div className={styles.toolbar}>
+        <ThemeSwitcher value={theme} onChange={setTheme} />
+      </div>
       <h1 className={styles.title}>The Collection</h1>
       <nav className={styles.navigation} aria-label="Collection sections">
         <ul className={styles.tabs}>

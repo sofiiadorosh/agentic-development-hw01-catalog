@@ -319,3 +319,175 @@ Decisions from Q&A:
 - Typed `monet`: the status line changed in place to "Searching artworks…", then "2 artworks found for “monet”."; 2 cards; one search request.
 - Selected the input text, typed `zzqxv` and pressed Enter: the status line changed to "Searching artworks…", then "No artworks found for “zzqxv”."; the page showed "No artworks found / Nothing matches “zzqxv”. Try another keyword."; one search request.
 - Read console errors: none.
+
+## feature 3: theme switcher
+
+### Prompt
+
+Add a light and dark theme switcher.
+The selected theme is persisted after reloading the page.
+
+Definition of Done:
+
+- There is a theme switcher.
+- By default, the light theme is loaded; when the switcher is toggled, the light and dark themes are applied respectively.
+
+Verify the result in the browser:
+
+- Show what you checked, what you saw, and what you did not check.
+- If there are any errors in the console, list them.
+
+Workflow instructions:
+
+- Before creating the plan, ask me about anything that is unclear.
+- After the plan is approved, first create a section in `NOTES.md` titled `feature 3: theme switcher` with subsections `Prompt`, `Plan changes`, and `Plan`.
+- In `Prompt`, paste this prompt verbatim without changes.
+- In `Plan changes`, list what I asked to modify in the plan, or write `None`.
+- In `Plan`, paste the approved plan without changes, except lower its Markdown heading levels by three (e.g., `#` becomes `####`).
+
+### Plan changes
+
+None
+
+### Plan
+
+#### Feature 3: Light / dark theme switcher
+
+##### Context
+
+All colors are SCSS compile-time variables (`$color-black`, `$color-linen`, …) used directly in about 45 places across 9 style files. Those can't change at runtime, so the switch needs CSS custom properties that depend on a `data-theme` attribute on `<html>`. The chosen theme is saved in `localStorage` and applied before React mounts, so the page doesn't flash the light theme on reload when dark is saved.
+
+Decisions from Q&A:
+
+- Control: one round sun/moon icon button that toggles light and dark.
+- Placement: a row above the "THE COLLECTION" title, aligned right.
+- Dark palette: warm dark (charcoal background, off-white text, muted warm grays, a lighter red for errors).
+- Default: always light when nothing is saved. The OS setting is ignored.
+
+##### Steps
+
+###### 0. Branch and NOTES.md (first, right after approval)
+
+- `feature/search` is already merged into `main` (PR #2). Create `feature/theme-switcher` from `origin/main` and fast-forward local `main`.
+- Append `## feature 3: theme switcher` with subsections `### Prompt` (the prompt, verbatim), `### Plan changes` (`None` unless you ask for changes) and `### Plan` (this plan, with every heading lowered by 3 levels).
+
+###### 1. Palette: `src/styles/abstracts/_variables.scss`
+
+- Keep the light colors. Add dark colors, each named for its color: `$color-charcoal: #1c1b19`, `$color-graphite: #262522` (card surface), `$color-stone: #8f8b82` (muted text), `$color-stone-dark: #3a3834` (borders), `$color-stone-darker: #33312d` (image placeholder), `$color-coral: #e07a66` (error).
+
+###### 2. Theme tokens: new `src/styles/core/_themes.scss` (added to `main.scss`)
+
+- `:root, [data-theme='light']` and `[data-theme='dark']` set semantic custom properties: `--color-bg`, `--color-surface`, `--color-text`, `--color-muted`, `--color-border`, `--color-border-strong` (header rule), `--color-placeholder`, `--color-error`, `--color-inverse` (text on filled black buttons). Each one maps to a palette variable.
+- Also set `color-scheme: light` / `dark` so native parts (the search input's clear button, scrollbars) match.
+- Token names are semantic, not color-based, because their value changes with the theme. The palette variables keep color-based names.
+
+###### 3. Use the tokens
+
+- Replace each `$color-*` in `_typography.scss`, `App.module.scss` and the component modules (ArtworkCard, CardGrid if needed, EmptyState, ErrorMessage, Header, Loader, SearchBar, VariantSwitcher) with the matching `var(--color-…)`. Remove `@use 'variables'` where nothing else uses it.
+- Add a short `transition` on `background-color` and `color` for `body` only, to keep it subtle.
+
+###### 4. No-flash init: `index.html`
+
+- A small inline `<script>` in `<head>` reads `localStorage.getItem('theme')`. If the value is `'dark'`, it sets `document.documentElement.dataset.theme = 'dark'`; otherwise it sets `'light'`. It is wrapped in `try/catch` in case storage is blocked.
+
+###### 5. Hook: new `src/hooks/useTheme.ts`
+
+- `type Theme = 'light' | 'dark'` in `src/types/theme.ts`.
+- `useTheme()` starts its state from `document.documentElement.dataset.theme` (set by the script), with `'light'` as the fallback. A `useEffect` writes the `data-theme` attribute and `localStorage.setItem('theme', theme)` (in `try/catch`). It returns `{ theme, toggleTheme }`.
+
+###### 6. Component: new `src/components/ThemeSwitcher/` (`ThemeSwitcher.tsx` + `ThemeSwitcher.module.scss`)
+
+- `<button type="button">` with `aria-label="Dark theme"` and `aria-pressed={theme === 'dark'}`. It shows an inline SVG: a moon in light mode, a sun in dark mode (`aria-hidden`).
+- Styles: a 40×40 round button with a 1px `--color-border` border, `--color-text` icon, a border that turns `--color-text` on hover, and a 2px focus-visible outline. It follows the existing property order and kebab-case class names.
+
+###### 7. Header: `src/components/Header/`
+
+- Render `<ThemeSwitcher />` in a new `.toolbar` row above the `<h1>` (`display: flex; justify-content: flex-end; margin-bottom: 16px`). The Header uses `useTheme()` itself, so `App.tsx` doesn't change.
+
+##### Critical files
+
+`index.html`, `src/styles/abstracts/_variables.scss`, new `src/styles/core/_themes.scss`, `src/styles/main.scss`, `src/styles/core/_typography.scss`, `src/App.module.scss`, all `src/components/*/*.module.scss` that use colors, new `src/hooks/useTheme.ts`, new `src/types/theme.ts`, new `src/components/ThemeSwitcher/*`, `src/components/Header/*`, `NOTES.md`.
+
+##### Verification
+
+1. `npm run lint`, `npm run build` and `npm run format:check` all pass. Grep confirms no `$color-` is left outside `_variables.scss` and `_themes.scss`.
+2. Run `npm run dev` and open http://localhost:5173 in Chrome (claude-in-chrome):
+   - Clear `localStorage` and reload: `<html data-theme="light">`, linen background, and `aria-pressed="false"`.
+   - Click the switcher: `data-theme="dark"`, a charcoal background, readable text, cards, search input, layout switcher and error/empty state; `localStorage.theme === 'dark'`; the icon turns into a sun.
+   - Reload: the page stays dark, with no light flash (check `data-theme` right after load).
+   - Click again: back to light, and `localStorage.theme === 'light'`. Reload: light.
+   - Tab to the button and press Enter/Space: it toggles and shows the focus outline.
+   - Screenshot both themes. Read the console and list any errors or warnings. As in earlier features, the API may be blocked (Cloudflare 403 seen as CORS); if so, patch XHR with real data to show the cards in both themes and say so.
+3. Report what was checked, what was seen, and what was not checked.
+
+### Changes during implementation
+
+- The `background-color`/`color` transition was also added to `.section` in `App.module.scss`, not only to `body`. The section paints the page background, so a body-only transition would have no visible effect.
+- The empty `catch` in `useTheme` has `return;` instead of a comment, because comments are not used in this project.
+- The `@use 'variables'` import was removed from every component module and `App.module.scss`, since none of them use SCSS variables now. `_typography.scss` keeps it for the font variables.
+
+### Code review
+
+`/code-review` found 6 issues, no blocking bugs:
+
+1. Nit. `src/components/ArtworkCard/ArtworkCard.module.scss`: the Classic card's hard-coded `box-shadow: 0 1px 2px rgb(0 0 0 / 6%)` is invisible in the dark theme. Decision: fix.
+2. Nit. `src/hooks/useTheme.ts`: the default `light` is saved to `localStorage` on the first mount, before the user picks a theme (the review also suggested following the OS setting). Decision: no change.
+3. Nit. `src/styles/core/_typography.scss`: only `body` and `.section` fade over 200ms while cards, borders and inputs switch at once, so the page briefly mixes both themes. Decision: fix.
+4. Nit. `src/hooks/useTheme.ts`: other open tabs keep the old theme because there is no `storage` listener. Decision: fix.
+5. Nit. `src/components/ThemeSwitcher/ThemeSwitcher.module.scss`: unprefixed `mask`/`mask-image` may fail in older WebKit. Checked: the production CSS already contains `-webkit-mask` and `-webkit-mask-image`. Decision: no change.
+6. Nit. `src/components/ErrorMessage/ErrorMessage.module.scss`: the Try again focus outline has the same color as the button fill. Decision: no change.
+
+`/code-review` (second run) found 6 issues, no blocking bugs:
+
+1. Nit. `src/hooks/useTheme.ts`: a tab that receives a theme change from another tab saves it again, which can overwrite a newer choice or restore a deleted key. Decision: remove the theme sync between tabs.
+2. Nit. `src/hooks/useTheme.ts`: the default `light` is saved on the first mount (same as finding 2 of the first run). Decision: no change.
+3. Nit. `src/hooks/useTheme.ts`: each `useTheme()` call keeps its own state copy; it works only because Header is the single consumer. Decision: no change.
+4. Nit. `src/styles/core/_themes.scss`: the dark `--color-border` has 1.47:1 contrast on the background, below the 3:1 guideline (the light border is 1.24:1, from feature 1). Decision: no change.
+5. Nit. `index.html`: the `'theme'` key and the fallback rule are duplicated in the inline script and `useTheme.ts`. Decision: no change.
+6. Nit. `src/components/ThemeSwitcher/ThemeSwitcher.tsx`: two `aria-pressed` buttons for one choice; a radiogroup was suggested. Decision: no change.
+
+### After review
+
+- Rename the `--color-bg` custom property to `--color-background` (`_themes.scss`, `_typography.scss`, `App.module.scss`).
+- Explain `color-scheme`: `dark` makes browser-drawn parts (scrollbars, the search input's clear button) dark; `light` in `:root` only mirrors the default and changes nothing. No code change.
+- Theme switcher redesign: two round buttons (sun = light, moon = dark) in a pill-shaped `role="group"` labelled "Theme"; the current theme's circle is filled (`--color-text` background, `--color-inverse` icon) and has `aria-pressed="true"`. `useTheme` returns `setTheme` instead of `toggleTheme`; `src/types/theme.ts` adds `THEMES`.
+- Move the SVGs out of the template into `src/assets/icons/sun.svg` and `moon.svg`. They are drawn as CSS `mask-image` with `background-color: currentColor`, so the icons follow the theme colors.
+- Fix code review finding 1: a `--color-shadow` token (`rgb(0 0 0 / 6%)` light, `rgb(0 0 0 / 40%)` dark) is used for the Classic card shadow.
+- Fix code review finding 3: the `background-color`/`color` transitions were removed from `body` and `.section`, so the whole page switches at once.
+- Fix code review finding 4: `useTheme` listens for the `storage` event and applies the new `theme` value from other tabs.
+- Second code review finding 1: the theme sync between tabs was removed (the `storage` listener in `useTheme`), which reverts the fix for finding 4 of the first run. Each tab keeps its own theme until it is reloaded.
+
+### Browser check
+
+- Cleared `localStorage.theme` and reloaded http://localhost:5173 (1512px viewport): `<html data-theme="light">`, linen body background `rgb(236, 235, 230)`, `color-scheme: light`, a 40×40 round switcher with a moon icon and `aria-pressed="false"` at the top right above the title; the API failed with "Failed to load artworks. / Network Error", as in features 1 and 2.
+- Opened the `/artworks?limit=12` API URL directly in the tab: saw the JSON with 12 artworks and kept it for the next steps.
+- Went back to http://localhost:5173, patched XHR to return that JSON and clicked Try again: 12 cards, but the page was dark while `localStorage.theme` read `light`, without any click on the switcher.
+- Cleared `localStorage.theme` and reloaded: the page was light, stored `light`, `aria-pressed="false"`.
+- Added a `storage` event listener and waited 8 s: no writes from other tabs; the cause of the dark load was not found.
+- Patched XHR again and clicked Try again: 12 cards in the light theme, the switcher still light.
+- Clicked the switcher: `data-theme="dark"`, `localStorage.theme === 'dark'`, `aria-pressed="true"`, a sun icon, body `rgb(28, 27, 25)`, cards `rgb(38, 37, 34)`, title and input text `rgb(236, 235, 230)`, `color-scheme: dark`.
+- Reloaded: still dark with `aria-pressed="true"`; the inline init script was in `<head>`; the body background was still fading in (alpha 0.984), because in dev Vite injects CSS from JS.
+- Opened the production build with `vite preview` on http://localhost:4173, set `theme` to `dark` and reloaded: `data-theme="dark"`, body `rgb(28, 27, 25)` right away, no theme transition running.
+- Went back to http://localhost:5173 and pressed Tab: focus went to the switcher ("Dark theme") with a 2px solid outline.
+- Pressed Enter: `data-theme="light"`, `aria-pressed="false"`, stored `light`.
+- Pressed Space: `data-theme="dark"`.
+- Clicked the switcher: `data-theme="light"`, stored `light`.
+- Reloaded: light, `aria-pressed="false"`.
+- Reloaded and clicked the switcher twice, then read the console: only the Vite `connecting…`/`connected.` debug messages, no errors or warnings.
+- After the switcher redesign, cleared `localStorage.theme` and reloaded http://localhost:5173: a pill with two 32×32 circles; the sun circle filled (`rgb(26, 26, 26)` background, linen icon) with "Light theme" `aria-pressed="true"`; the moon circle transparent with a gray icon; no `<svg>` in the DOM, the icons are `mask-image` data URLs.
+- Clicked the moon: `data-theme="dark"`, stored `dark`, "Dark theme" `aria-pressed="true"`, the moon circle filled with a linen background and a dark icon.
+- Clicked the moon again: nothing changed, still dark and stored `dark`.
+- Reloaded: the page showed light (the sun circle filled) although `dark` had been stored before the reload.
+- Clicked the sun: `data-theme="light"`, but `localStorage.theme` still read `dark` 500 ms later.
+- Spied on `localStorage.setItem`, then clicked the moon and the sun: each click wrote the matching value (`dark`, then `light`), only from `useTheme`.
+- Listed the dev server's connections: two Chrome connections, so another open tab of the app is the likely cause of the mismatches; not confirmed.
+- Read the console: only the Vite debug messages, no errors or warnings.
+- After the first code review fixes, opened http://localhost:5173 in tabs A and B. In tab A, chose dark: tab A dark with `body` `transition-duration: 0s`; tab B switched to dark with "Dark theme" `aria-pressed="true"`, without a reload.
+- In tab B, chose light: tab B light, `--color-shadow` was `rgb(0 0 0 / 6%)`; tab A had switched to light.
+- In tab A, chose dark: `--color-shadow` was `rgb(0 0 0 / 40%)`, the section had `transition-duration: 0s`. The card shadow itself was not seen, because the API was blocked and no cards rendered.
+- In tab A, chose light: `data-theme="light"`, stored `light`.
+- Read console errors in both tabs: none.
+- After removing the sync between tabs, opened http://localhost:5173 and chose dark: `data-theme="dark"`, stored `dark`.
+- Reloaded: still dark, "Dark theme" `aria-pressed="true"`.
+- Chose light: `data-theme="light"`, stored `light`. Two tabs were not re-tested.
+- Read console errors: none.

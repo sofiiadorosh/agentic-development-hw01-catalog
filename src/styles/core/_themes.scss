@@ -1,0 +1,30 @@
+@use '../abstracts/variables' as *;
+
+:root,
+[data-theme='light'] {
+  --color-background: #{$color-linen};
+  --color-surface: #{$color-ivory};
+  --color-text: #{$color-black};
+  --color-muted: #{$color-gray};
+  --color-border: #{$color-gray-light};
+  --color-border-strong: #{$color-gray};
+  --color-placeholder: #{$color-gray-lighter};
+  --color-error: #{$color-brick-red};
+  --color-inverse: #{$color-linen};
+  --color-shadow: rgb(0 0 0 / 6%);
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --color-background: #{$color-charcoal};
+  --color-surface: #{$color-graphite};
+  --color-text: #{$color-linen};
+  --color-muted: #{$color-stone};
+  --color-border: #{$color-stone-dark};
+  --color-border-strong: #{$color-stone};
+  --color-placeholder: #{$color-stone-darker};
+  --color-error: #{$color-coral};
+  --color-inverse: #{$color-charcoal};
+  --color-shadow: rgb(0 0 0 / 40%);
+  color-scheme: dark;
+}
